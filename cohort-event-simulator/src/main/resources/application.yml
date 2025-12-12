@@ -1,0 +1,30 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: cohort-event-simulator
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+simulator:
+  topics:
+    bill-payment: bill-payment
+    reward-redemption: reward-redemption
+    referral: referral-completed
+    game: game-event
+  auto-start: ${SIMULATOR_AUTO_START:false}
+  events-per-second: ${SIMULATOR_EPS:10}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    com.cred.cohort: INFO
+    org.apache.kafka: WARN
+

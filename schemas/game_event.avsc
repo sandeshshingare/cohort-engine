@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "GameEvent",
+  "namespace": "com.cred.events",
+  "fields": [
+    { "name": "event_id", "type": "string", "doc": "Unique event identifier" },
+    { "name": "user_id", "type": "string", "doc": "User identifier for cohort grouping" },
+    { "name": "event_time", "type": { "type": "long", "logicalType": "timestamp-millis" }, "doc": "Event timestamp" },
+    { "name": "game_type", "type": "string", "doc": "Type: jackpot_spin, scratch_card" },
+    { "name": "game_id", "type": "string", "doc": "Game instance identifier" },
+    { "name": "result", "type": "string", "doc": "Result: win, lose" },
+    { "name": "coins_won", "type": "int", "doc": "Coins won" },
+    { "name": "jackpot_id", "type": ["null", "string"], "default": null, "doc": "Jackpot campaign identifier" }
+  ]
+}
+

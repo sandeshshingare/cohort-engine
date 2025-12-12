@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "BillPaymentEvent",
+  "namespace": "com.cred.events",
+  "fields": [
+    { "name": "event_id", "type": "string", "doc": "Unique event identifier" },
+    { "name": "user_id", "type": "string", "doc": "User identifier for cohort grouping" },
+    { "name": "event_time", "type": { "type": "long", "logicalType": "timestamp-millis" }, "doc": "Event timestamp" },
+    { "name": "amount", "type": { "type": "bytes", "logicalType": "decimal", "precision": 15, "scale": 2 }, "doc": "Payment amount" },
+    { "name": "status", "type": "string", "doc": "Payment status: success, failed, pending" },
+    { "name": "biller_id", "type": "string", "doc": "Biller identifier" },
+    { "name": "biller_category", "type": "string", "doc": "Category: electricity, mobile, broadband, etc." },
+    { "name": "payment_method", "type": "string", "doc": "Method: upi, card, netbanking, wallet" }
+  ]
+}
+

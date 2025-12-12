@@ -1,0 +1,303 @@
+version: '3.8'
+
+# Production-grade Cohort Engine Stack
+# Usage: docker-compose up --build -d
+
+services:
+  # ============== Infrastructure ==============
+  
+  postgres:
+    image: postgres:15-alpine
+    container_name: cohort-postgres
+    environment:
+      POSTGRES_DB: cohort_engine
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cohort-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: cohort-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cohort-net
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.3
+    container_name: cohort-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - cohort-net
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: cohort-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 24
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:29092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    networks:
+      - cohort-net
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.5.3
+    container_name: cohort-schema-registry
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8085:8085"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8085
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/subjects"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cohort-net
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: cohort-kafka-ui
+    depends_on:
+      - kafka
+      - schema-registry
+    ports:
+      - "8089:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: cohort-cluster
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8085
+    networks:
+      - cohort-net
+
+  # ============== Application Services ==============
+
+  cohort-ui:
+    build:
+      context: ./cohort-ui
+      dockerfile: Dockerfile
+    container_name: cohort-ui
+    ports:
+      - "3000:80"
+    depends_on:
+      - cohort-admin
+      - cohort-event-simulator
+    networks:
+      - cohort-net
+
+  cohort-admin:
+    build:
+      context: .
+      dockerfile: cohort-admin/Dockerfile
+    container_name: cohort-admin
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: cohort_engine
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8085
+      JOB_ORCHESTRATOR_URL: http://cohort-job-orchestrator:8084
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cohort-net
+
+  cohort-job-orchestrator:
+    build:
+      context: .
+      dockerfile: cohort-job-orchestrator/Dockerfile
+    container_name: cohort-job-orchestrator
+    ports:
+      - "8084:8084"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      FLINK_JOBMANAGER_URL: http://flink-jobmanager:8081
+      ADMIN_SERVICE_URL: http://cohort-admin:8080
+      SCHEMA_REGISTRY_URL: http://schema-registry:8085
+    depends_on:
+      kafka:
+        condition: service_healthy
+      flink-jobmanager:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8084/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cohort-net
+
+  cohort-membership-consumer:
+    build:
+      context: .
+      dockerfile: cohort-membership-consumer/Dockerfile
+    container_name: cohort-membership-consumer
+    ports:
+      - "8082:8082"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - cohort-net
+
+  cohort-query-api:
+    build:
+      context: .
+      dockerfile: cohort-query-api/Dockerfile
+    container_name: cohort-query-api
+    ports:
+      - "8083:8083"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8083/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cohort-net
+
+  cohort-event-simulator:
+    build:
+      context: .
+      dockerfile: cohort-event-simulator/Dockerfile
+    container_name: cohort-event-simulator
+    ports:
+      - "8090:8090"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SIMULATOR_AUTO_START: "false"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - cohort-net
+
+  # ============== Flink Cluster ==============
+
+  flink-jobmanager:
+    image: flink:1.18-java17
+    container_name: cohort-flink-jobmanager
+    ports:
+      - "8081:8081"
+    entrypoint: ["/bin/bash", "-c"]
+    command: 
+      - |
+        chown -R flink:flink /tmp/flink-checkpoints /tmp/flink-savepoints 2>/dev/null || true
+        chmod -R 755 /tmp/flink-checkpoints /tmp/flink-savepoints 2>/dev/null || true
+        exec /usr/local/bin/gosu flink:flink /docker-entrypoint.sh jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        jobmanager.memory.process.size: 1600m
+        state.backend: rocksdb
+        state.checkpoints.dir: file:///tmp/flink-checkpoints
+        state.savepoints.dir: file:///tmp/flink-savepoints
+        execution.checkpointing.interval: 30000
+        execution.checkpointing.mode: EXACTLY_ONCE
+        rest.flamegraph.enabled: true
+    volumes:
+      - flink_checkpoints:/tmp/flink-checkpoints
+      - flink_savepoints:/tmp/flink-savepoints
+      - ./cohort-flink-job/target:/opt/flink/usrlib
+    networks:
+      - cohort-net
+
+  flink-taskmanager:
+    image: flink:1.18-java17
+    container_name: cohort-flink-taskmanager
+    depends_on:
+      - flink-jobmanager
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        chown -R flink:flink /tmp/flink-checkpoints /tmp/flink-savepoints 2>/dev/null || true
+        chmod -R 755 /tmp/flink-checkpoints /tmp/flink-savepoints 2>/dev/null || true
+        exec /usr/local/bin/gosu flink:flink /docker-entrypoint.sh taskmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 8
+        taskmanager.memory.process.size: 4096m
+        taskmanager.memory.managed.fraction: 0.3
+        state.backend: rocksdb
+    volumes:
+      - flink_checkpoints:/tmp/flink-checkpoints
+      - flink_savepoints:/tmp/flink-savepoints
+      - ./cohort-flink-job/target:/opt/flink/usrlib
+    networks:
+      - cohort-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  flink_checkpoints:
+  flink_savepoints:
+
+networks:
+  cohort-net:
+    driver: bridge

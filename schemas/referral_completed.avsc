@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "ReferralCompletedEvent",
+  "namespace": "com.cred.events",
+  "fields": [
+    { "name": "event_id", "type": "string", "doc": "Unique event identifier" },
+    { "name": "user_id", "type": "string", "doc": "Referrer user identifier" },
+    { "name": "event_time", "type": { "type": "long", "logicalType": "timestamp-millis" }, "doc": "Event timestamp" },
+    { "name": "referred_user_id", "type": "string", "doc": "Referred user identifier" },
+    { "name": "status", "type": "string", "doc": "Status: completed, pending" },
+    { "name": "bonus_coins", "type": "int", "doc": "Bonus coins awarded" }
+  ]
+}
+

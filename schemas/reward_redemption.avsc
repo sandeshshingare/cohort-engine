@@ -1,0 +1,15 @@
+{
+  "type": "record",
+  "name": "RewardRedemptionEvent",
+  "namespace": "com.cred.events",
+  "fields": [
+    { "name": "event_id", "type": "string", "doc": "Unique event identifier" },
+    { "name": "user_id", "type": "string", "doc": "User identifier for cohort grouping" },
+    { "name": "event_time", "type": { "type": "long", "logicalType": "timestamp-millis" }, "doc": "Event timestamp" },
+    { "name": "reward_type", "type": "string", "doc": "Type: voucher, cashback, coins, subscription" },
+    { "name": "coins_spent", "type": "int", "doc": "Number of coins spent" },
+    { "name": "reward_value", "type": "int", "doc": "Value of reward redeemed" },
+    { "name": "partner", "type": "string", "doc": "Partner merchant" }
+  ]
+}
+

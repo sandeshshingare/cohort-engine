@@ -1,0 +1,56 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: cohort-job-orchestrator
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: cohort-job-orchestrator
+      auto-offset-reset: earliest
+
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
+
+cohort:
+  kafka:
+    topics:
+      job-commands: cohort-engine.job-commands
+      job-status: cohort-engine.job-status
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:29092}
+
+  flink:
+    jobmanager-url: ${FLINK_JOBMANAGER_URL:http://flink-jobmanager:8081}
+    jar-id: ${FLINK_JAR_ID:}
+    entry-class: com.cred.cohort.flink.CohortFlinkJob
+    savepoint-dir: ${FLINK_SAVEPOINT_DIR:file:///tmp/flink-savepoints}
+
+  job-status:
+    # Poll Flink cluster for job status changes
+    poll-enabled: ${JOB_STATUS_POLL_ENABLED:true}
+    # Polling interval in milliseconds (default: 30 seconds)
+    poll-interval-ms: ${JOB_STATUS_POLL_INTERVAL_MS:30000}
+
+  admin-service:
+    url: ${ADMIN_SERVICE_URL:http://cohort-admin:8080}
+
+  schema-registry:
+    url: ${SCHEMA_REGISTRY_URL:http://schema-registry:8085}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.cred.cohort: DEBUG
+    org.springframework.web: INFO

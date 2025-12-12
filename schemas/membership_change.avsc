@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "MembershipChangeEvent",
+  "namespace": "com.cred.cohort",
+  "fields": [
+    { "name": "user_id", "type": "string", "doc": "User identifier" },
+    { "name": "cohort_id", "type": "string", "doc": "Cohort identifier" },
+    { "name": "event_timestamp", "type": { "type": "long", "logicalType": "timestamp-millis" }, "doc": "Timestamp of qualifying event" },
+    { "name": "ttl_seconds", "type": ["null", "int"], "default": null, "doc": "TTL in seconds; null for permanent" },
+    { "name": "action", "type": { "type": "enum", "name": "MembershipAction", "symbols": ["ADD", "REMOVE"] }, "default": "ADD", "doc": "Membership action" }
+  ]
+}
+

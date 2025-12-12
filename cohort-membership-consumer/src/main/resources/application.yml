@@ -1,0 +1,41 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: cohort-membership-consumer
+  
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: cohort-membership-consumer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+  
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+cohort:
+  kafka:
+    topics:
+      membership-changes: cohort-engine.membership-changes
+      cohort-deletions: cohort-engine.cohort-deletions
+    batch-size: 100
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.cred.cohort: DEBUG
+    org.springframework.kafka: INFO
+
