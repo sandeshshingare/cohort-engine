@@ -8,12 +8,12 @@ interface SkeletonProps {
 }
 
 export default function Skeleton({ className, variant = 'rectangular', width, height }: SkeletonProps) {
-  const baseStyles = 'animate-pulse bg-carbon-800/60 rounded';
+  const baseStyles = 'bg-gradient-to-r from-carbon-850/60 via-carbon-800/60 to-carbon-850/60 bg-[length:200%_100%] animate-shimmer';
   
   const variants = {
-    text: 'h-4 rounded',
+    text: 'h-4 rounded-md',
     circular: 'rounded-full',
-    rectangular: 'rounded-lg',
+    rectangular: 'rounded-xl',
   };
   
   const style: React.CSSProperties = {};
@@ -24,6 +24,7 @@ export default function Skeleton({ className, variant = 'rectangular', width, he
     <div
       className={clsx(baseStyles, variants[variant], className)}
       style={style}
+      aria-label="Loading..."
     />
   );
 }

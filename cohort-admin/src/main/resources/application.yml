@@ -49,6 +49,17 @@ cohort:
       job-commands: cohort-engine.job-commands
       job-status: cohort-engine.job-status
       cohort-deletions: cohort-engine.cohort-deletions
+  
+  # Async deployment configuration
+  async:
+    core-pool-size: 2
+    max-pool-size: 10
+    queue-capacity: 50
+  
+  # Cleanup service configuration
+  cleanup:
+    enabled: true
+    deploying-timeout-minutes: 5  # Fail cohorts stuck in DEPLOYING > 5 minutes
 
 management:
   endpoints:
@@ -58,8 +69,20 @@ management:
   endpoint:
     health:
       show-details: always
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 10ms,50ms,100ms,250ms,500ms,1s,2s
 
 logging:
   level:
-    com.cred.cohort: DEBUG
-    org.springframework.kafka: INFO
+    root: INFO
+    com.cred.cohort: INFO
+    com.cred.cohort.admin.service: DEBUG  # Enable debug for service layer
+    com.cred.cohort.admin.listener: DEBUG # Enable debug for Kafka listeners
+    org.springframework.kafka: WARN
+    org.springframework.web: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.type.descriptor.sql: WARN

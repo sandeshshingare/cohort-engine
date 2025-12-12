@@ -2,6 +2,7 @@ package com.cred.cohort.admin.service;
 
 import com.cred.cohort.admin.entity.CohortEntity;
 import com.cred.cohort.admin.entity.JobDeploymentEntity;
+import com.cred.cohort.admin.event.CohortCreatedEvent;
 import com.cred.cohort.admin.mapper.CohortMapper;
 import com.cred.cohort.admin.repository.CohortRepository;
 import com.cred.cohort.admin.repository.JobDeploymentRepository;
@@ -14,9 +15,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -33,23 +37,35 @@ public class CohortService {
     private final CohortDeletionPublisher cohortDeletionPublisher;
     private final CohortMapper cohortMapper;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
+    private final com.cred.cohort.admin.metrics.AdminMetrics metrics;
 
+    /**
+     * Create a new cohort with proper transactional boundaries.
+     * 
+     * Changes from old implementation:
+     * 1. Single transaction - no REQUIRES_NEW complexity
+     * 2. No Thread.sleep or manual retries
+     * 3. Proper unique constraint handling via database
+     * 4. Event-driven deployment (fires AFTER commit)
+     * 5. Clean separation of concerns
+     * 
+     * Flow:
+     * 1. Validate rule (fails fast if invalid)
+     * 2. Save cohort in DEPLOYING status
+     * 3. Transaction commits
+     * 4. CohortCreatedEvent published (triggers async deployment)
+     * 5. Return immediately with response
+     */
+    @Transactional
     public CohortResponse createCohort(CohortDefinition definition, String createdBy) {
         log.info("Creating cohort: {}", definition.getName());
 
-        // Check for duplicate name (in separate transaction to avoid rollback)
-        if (checkDuplicateName(definition.getName())) {
-            throw new ValidationException("name", "DUPLICATE_NAME",
-                    "Cohort with name already exists: " + definition.getName());
-        }
-
-        // Validate rule
-        ruleValidationService.validate(definition.getRule());
-
-        // Validate rule is not null
+        // Validate rule first (fail fast)
         if (definition.getRule() == null) {
             throw new ValidationException("rule", "MISSING_RULE", "Rule is required");
         }
+        ruleValidationService.validate(definition.getRule());
         
         // Serialize rule to JSON
         String ruleJson;
@@ -60,91 +76,45 @@ public class CohortService {
             throw new RuntimeException("Failed to serialize rule", e);
         }
 
-        // Create and save entity in a separate transaction to ensure it's committed
-        UUID cohortId = saveCohortEntity(definition, ruleJson, createdBy);
-        log.info("Cohort saved with id: {}", cohortId);
-        
-        // Verify cohort is visible before deploying (with retries)
-        verifyCohortVisible(cohortId);
-        
-        // Additional delay to ensure transaction is fully committed and visible to Flink job
+        // Create and save entity
+        // Database unique constraint will prevent duplicates
+        CohortEntity entity;
         try {
-            Thread.sleep(500); // Small delay for visibility
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            updateCohortStatusAfterFailure(cohortId, "Interrupted while waiting for transaction commit");
-            throw new RuntimeException("Interrupted while waiting for transaction commit", e);
+            entity = CohortEntity.builder()
+                    .name(definition.getName())
+                    .description(definition.getDescription())
+                    .rule(ruleJson)
+                    .ttlSeconds(definition.getTtlSeconds())
+                    .status(CohortStatus.DEPLOYING)
+                    .createdBy(createdBy)
+                    .build();
+            entity = cohortRepository.saveAndFlush(entity);
+            
+            log.info("Cohort created with id: {}", entity.getId());
+            
+        } catch (DataIntegrityViolationException e) {
+            // Unique constraint violation
+            log.warn("Duplicate cohort name detected: {}", definition.getName());
+            throw new ValidationException("name", "DUPLICATE_NAME",
+                    "Cohort with name already exists: " + definition.getName());
         }
         
-        // Deploy job asynchronously - return immediately, deployment happens in background
-        // Status updates will be sent via Kafka listener
-        try {
-            log.info("Initiating async job deployment for cohort: {}", cohortId);
-            jobOrchestratorClient.deployJob(cohortId); // Non-blocking, returns immediately
-            log.info("Job deployment initiated for cohort: {}, status will be updated via Kafka", cohortId);
-        } catch (Exception e) {
-            log.error("Failed to initiate job deployment for cohort: {}", cohortId, e);
-            updateCohortStatusAfterFailure(cohortId, e.getMessage());
-            // Don't throw - cohort is saved, user can retry deployment later
-            log.warn("Cohort {} saved but deployment failed. User can retry deployment.", cohortId);
-        }
+        // Publish domain event - will trigger async deployment AFTER transaction commits
+        // This ensures cohort is fully persisted and visible before deployment starts
+        CohortCreatedEvent event = new CohortCreatedEvent(
+            entity.getId(),
+            entity.getName(),
+            Instant.now(),
+            createdBy
+        );
+        eventPublisher.publishEvent(event);
         
-        // Return the cohort immediately with DEPLOYING status
-        CohortEntity entity = cohortRepository.findById(cohortId).orElse(null);
-        if (entity == null) {
-            throw new RuntimeException("Cohort not found after save: " + cohortId);
-        }
+        log.info("Published CohortCreatedEvent for cohort: {} ({})", entity.getId(), entity.getName());
+        
+        // Return immediately with DEPLOYING status
+        // Actual deployment happens asynchronously
+        // Status updates will come via Kafka
         return cohortMapper.toResponse(entity);
-    }
-    
-    @Transactional(readOnly = true)
-    private boolean checkDuplicateName(String name) {
-        return cohortRepository.existsByName(name);
-    }
-    
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
-    private UUID saveCohortEntity(CohortDefinition definition, String ruleJson, String createdBy) {
-        CohortEntity entity = CohortEntity.builder()
-                .name(definition.getName())
-                .description(definition.getDescription())
-                .rule(ruleJson)
-                .ttlSeconds(definition.getTtlSeconds())
-                .status(CohortStatus.DEPLOYING)
-                .createdBy(createdBy)
-                .build();
-        entity = cohortRepository.save(entity);
-        // Flush to ensure it's written to database
-        cohortRepository.flush();
-        return entity.getId();
-    }
-    
-    @Transactional(readOnly = true)
-    private void verifyCohortVisible(UUID cohortId) {
-        // Try to read the cohort with retries to ensure it's visible
-        for (int i = 0; i < 5; i++) {
-            CohortEntity entity = cohortRepository.findById(cohortId).orElse(null);
-            if (entity != null) {
-                log.info("Cohort {} is visible (attempt {})", cohortId, i + 1);
-                return;
-            }
-            try {
-                Thread.sleep(100);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new RuntimeException("Interrupted while verifying cohort visibility", e);
-            }
-        }
-        throw new RuntimeException("Cohort not visible after save: " + cohortId);
-    }
-    
-    @Transactional
-    private void updateCohortStatusAfterFailure(UUID cohortId, String errorMessage) {
-        CohortEntity entity = cohortRepository.findById(cohortId).orElse(null);
-        if (entity != null) {
-            entity.setStatus(CohortStatus.FAILED);
-            cohortRepository.save(entity);
-            updateJobDeployment(cohortId, CohortStatus.FAILED, null, null, errorMessage);
-        }
     }
 
     @Transactional(readOnly = true)

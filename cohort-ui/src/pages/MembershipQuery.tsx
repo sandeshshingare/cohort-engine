@@ -163,22 +163,29 @@ export default function MembershipQuery() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-8 animate-fade-in">
       {/* Header */}
-      <div className="mb-2">
-        <h1 className="text-4xl font-bold text-carbon-100 mb-2">Membership Query</h1>
-        <p className="text-carbon-400 text-lg">Check which cohorts a user belongs to</p>
+      <div className="flex-1">
+        <div className="flex items-center gap-3 mb-3">
+          <div className="p-3 rounded-xl bg-gradient-to-br from-electric-500/20 to-mint-500/20 shadow-lg shadow-electric-500/10">
+            <Search className="w-7 h-7 text-electric-400" strokeWidth={2} />
+          </div>
+          <h1 className="text-4xl font-bold text-carbon-50 tracking-tight">Membership Query</h1>
+        </div>
+        <p className="text-carbon-400 text-base leading-relaxed max-w-2xl">
+          Check which cohorts users belong to, perform batch queries, or verify membership for specific cohorts
+        </p>
       </div>
 
       {/* Mode Tabs */}
-      <div className="inline-flex gap-1 p-1 bg-carbon-800/60 rounded-lg border border-carbon-700/50">
+      <div className="inline-flex gap-1.5 p-1.5 bg-carbon-850/60 rounded-xl border border-carbon-800/50 shadow-sm">
         <button
           onClick={() => { setMode('single'); setResult(null); setBatchResults(null); setCohortCheckResults(null); setError(null); }}
           className={clsx(
-            'px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200',
+            'px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 active:scale-[0.98]',
             mode === 'single'
-              ? 'bg-electric-500/20 text-electric-400 border border-electric-500/30 shadow-sm'
-              : 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-800/40'
+              ? 'bg-electric-500/20 text-electric-300 border border-electric-500/30 shadow-lg shadow-electric-500/10'
+              : 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-800/40 border border-transparent'
           )}
         >
           Single User
@@ -186,10 +193,10 @@ export default function MembershipQuery() {
         <button
           onClick={() => { setMode('batch'); setResult(null); setBatchResults(null); setCohortCheckResults(null); setError(null); }}
           className={clsx(
-            'px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200',
+            'px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 active:scale-[0.98]',
             mode === 'batch'
-              ? 'bg-electric-500/20 text-electric-400 border border-electric-500/30 shadow-sm'
-              : 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-800/40'
+              ? 'bg-electric-500/20 text-electric-300 border border-electric-500/30 shadow-lg shadow-electric-500/10'
+              : 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-800/40 border border-transparent'
           )}
         >
           Batch Query
@@ -197,10 +204,10 @@ export default function MembershipQuery() {
         <button
           onClick={() => { setMode('cohort'); setResult(null); setBatchResults(null); setCohortCheckResults(null); setError(null); }}
           className={clsx(
-            'px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200',
+            'px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 active:scale-[0.98]',
             mode === 'cohort'
-              ? 'bg-electric-500/20 text-electric-400 border border-electric-500/30 shadow-sm'
-              : 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-800/40'
+              ? 'bg-electric-500/20 text-electric-300 border border-electric-500/30 shadow-lg shadow-electric-500/10'
+              : 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-800/40 border border-transparent'
           )}
         >
           Check Cohort

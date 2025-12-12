@@ -47,14 +47,23 @@ Preserves all data, cohorts, and memberships. Perfect for:
 
 After startup, access these services:
 
+### Core Services
+
 | Service | URL | Description |
 |---------|-----|-------------|
 | **UI Dashboard** | http://localhost:3000 | Main user interface |
-| **Flink Dashboard** | http://localhost:8081 | Stream processing monitoring |
-| **Kafka UI** | http://localhost:8089 | Kafka topic browser |
 | **Cohort Admin API** | http://localhost:8080 | REST API for cohort management |
 | **Query API** | http://localhost:8083 | Membership lookup API |
 | **Event Simulator** | http://localhost:8090 | Test event generation |
+
+### Monitoring & Operations
+
+| Service | URL | Description |
+|---------|-----|-------------|
+| **Grafana** | http://localhost:3001 | Metrics dashboards (admin/admin) |
+| **Prometheus** | http://localhost:9090 | Metrics aggregation |
+| **Flink Dashboard** | http://localhost:8081 | Stream processing monitoring |
+| **Kafka UI** | http://localhost:8089 | Kafka topic browser |
 
 ## Verify Setup
 
@@ -69,6 +78,48 @@ curl http://localhost:8080/actuator/health
 curl http://localhost:8083/actuator/health
 curl http://localhost:8090/actuator/health
 ```
+
+## Monitoring
+
+Access the monitoring stack to observe system metrics and performance:
+
+### Grafana Dashboards
+
+Open http://localhost:3001 and login with:
+- **Username**: `admin`
+- **Password**: `admin`
+
+**Available Dashboards:**
+- **Cohort Engine Overview** - System-wide metrics and health
+- **Flink Metrics** - Stream processing performance
+- **Kafka Metrics** - Event streaming throughput
+- **Redis Metrics** - Membership cache performance
+- **PostgreSQL Metrics** - Database operations
+
+### Prometheus Metrics
+
+Access raw metrics at http://localhost:9090
+
+**Key Metrics to Monitor:**
+- `flink_taskmanager_job_task_operator_numRecordsIn` - Events processed
+- `redis_connected_clients` - Active connections
+- `kafka_server_brokertopicmetrics_messagesin_total` - Messages received
+- Cohort-specific metrics available via application endpoints
+
+### View Metrics via API
+
+```bash
+# Cohort Admin metrics
+curl http://localhost:8080/actuator/prometheus
+
+# Query API metrics
+curl http://localhost:8083/actuator/prometheus
+
+# Membership Consumer metrics
+curl http://localhost:8082/actuator/prometheus
+```
+
+For detailed monitoring documentation, see [Monitoring Guide](platform-docs/monitoring.md).
 
 ## Common Commands
 
@@ -161,5 +212,11 @@ The web dashboard provides:
 - **Membership Query** - Check which cohorts users belong to
 - **Event Simulator** - View event schemas and control test event generation
 
-For detailed documentation, see [README.md](./README.md).
+## Documentation
+
+- [README.md](./README.md) - Complete platform documentation
+- [Monitoring Guide](platform-docs/monitoring.md) - Observability and metrics
+- [Monitoring Demo](platform-docs/monitoring-demo.md) - Monitoring walkthrough
+- [Metrics Reference](platform-docs/metrics-reference.md) - Complete metrics catalog
+- [Architecture Docs](platform-docs/) - High-level and low-level designs
 

@@ -184,9 +184,12 @@ export default function CohortDetail() {
     fetchCohort();
   }, [id]);
 
+  const [pendingOperation, setPendingOperation] = useState<'pause' | 'resume' | null>(null);
+
   const handlePause = async () => {
-    if (!id) return;
+    if (!id || cohort?.status !== 'RUNNING') return;
     setActionLoading(true);
+    setPendingOperation('pause');
     try {
       await cohortApi.pause(id);
       // Immediately update local state to show DEPLOYING status
@@ -197,12 +200,14 @@ export default function CohortDetail() {
       console.error(err);
       toast.error('Failed to initiate pause operation');
       setActionLoading(false);
+      setPendingOperation(null);
     }
   };
 
   const handleResume = async () => {
-    if (!id) return;
+    if (!id || cohort?.status !== 'PAUSED') return;
     setActionLoading(true);
+    setPendingOperation('resume');
     try {
       await cohortApi.resume(id);
       // Immediately update local state to show DEPLOYING status
@@ -213,6 +218,7 @@ export default function CohortDetail() {
       console.error(err);
       toast.error('Failed to initiate resume operation');
       setActionLoading(false);
+      setPendingOperation(null);
     }
   };
 
@@ -232,16 +238,21 @@ export default function CohortDetail() {
         if (updatedCohort.status !== 'DEPLOYING') {
           clearInterval(pollInterval);
           setActionLoading(false);
-          if (updatedCohort.status === 'PAUSED') {
+          
+          // Show success message based on pending operation and final status
+          if (updatedCohort.status === 'PAUSED' && pendingOperation === 'pause') {
             toast.success('Cohort paused successfully');
-          } else if (updatedCohort.status === 'RUNNING') {
+          } else if (updatedCohort.status === 'RUNNING' && pendingOperation === 'resume') {
             toast.success('Cohort resumed successfully');
           } else if (updatedCohort.status === 'FAILED') {
             toast.error(updatedCohort.errorMessage || 'Operation failed');
           }
+          
+          setPendingOperation(null);
         } else if (attempts >= maxAttempts) {
           clearInterval(pollInterval);
           setActionLoading(false);
+          setPendingOperation(null);
           toast.warning('Status update timeout - please refresh manually');
         }
       } catch (error) {
@@ -249,12 +260,13 @@ export default function CohortDetail() {
         if (attempts >= maxAttempts) {
           clearInterval(pollInterval);
           setActionLoading(false);
+          setPendingOperation(null);
         }
       }
     }, 2000); // Poll every 2 seconds
     
     return () => clearInterval(pollInterval);
-  }, [id, cohort?.status]);
+  }, [id, cohort?.status, pendingOperation]);
 
   const handleDelete = async () => {
     if (!id || !confirm('Are you sure you want to delete this cohort? This action cannot be undone.')) return;
@@ -300,29 +312,30 @@ export default function CohortDetail() {
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-8 animate-fade-in">
       {/* Back link */}
-      <Link 
-        to="/cohorts" 
-        className="inline-flex items-center gap-2 text-carbon-400 hover:text-carbon-200 transition-colors"
+      <Button
+        variant="secondary"
+        onClick={() => navigate('/cohorts')}
+        leftIcon={<ArrowLeft className="w-4 h-4" />}
+        size="sm"
       >
-        <ArrowLeft className="w-4 h-4" />
         Back to Cohorts
-      </Link>
+      </Button>
 
       {/* Header */}
       <Card>
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-5">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-electric-500/25 to-mint-500/25 flex items-center justify-center shadow-lg shadow-electric-500/20">
-              <Activity className="w-8 h-8 text-electric-400" />
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex items-center gap-5 flex-1">
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-electric-500/25 to-mint-500/25 flex items-center justify-center shadow-lg shadow-electric-500/20 border border-electric-500/20">
+              <Activity className="w-10 h-10 text-electric-400" strokeWidth={2} />
             </div>
-            <div>
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-4 mb-2">
-                <h1 className="text-3xl font-bold text-carbon-100">{cohort.name}</h1>
+                <h1 className="text-4xl font-bold text-carbon-50 tracking-tight truncate">{cohort.name}</h1>
                 <StatusBadge status={cohort.status} />
               </div>
-              <p className="text-carbon-400 text-lg">
+              <p className="text-carbon-400 text-base leading-relaxed">
                 {cohort.description || 'No description'}
               </p>
             </div>

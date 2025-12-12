@@ -9,7 +9,9 @@ import {
   Check,
   Info,
   HelpCircle,
-  ChevronDown
+  ChevronDown,
+  Clock,
+  Layers
 } from 'lucide-react';
 import { cohortApi, ApiError } from '../api/client';
 import { useToast } from '../components/Toast';
@@ -260,7 +262,7 @@ export default function CreateCohort() {
     try {
       const cohort = await cohortApi.create(definition);
       setSuccess(true);
-      toast.success('Cohort created successfully!');
+      toast.success('Cohort created! Deployment in progress...');
       setTimeout(() => navigate(`/cohorts/${cohort.id}`), 1500);
     } catch (err) {
       console.error('Cohort creation error:', err);
@@ -330,21 +332,28 @@ export default function CreateCohort() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 animate-fade-in max-w-4xl">
+    <form onSubmit={handleSubmit} className="space-y-8 animate-fade-in max-w-5xl">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-2">
+      <div className="flex items-start justify-between gap-6">
+        <div className="flex-1">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-3 rounded-xl bg-gradient-to-br from-electric-500/20 to-mint-500/20 shadow-lg shadow-electric-500/10">
+              <Zap className="w-7 h-7 text-electric-400" strokeWidth={2} />
+            </div>
+            <h1 className="text-4xl font-bold text-carbon-50 tracking-tight">Create Cohort</h1>
+          </div>
+          <p className="text-carbon-400 text-base leading-relaxed max-w-2xl">
+            Define behavioral rules and conditions to automatically segment users into cohorts in real-time
+          </p>
+        </div>
         <Button
           type="button"
-          variant="ghost"
+          variant="secondary"
           onClick={() => navigate(-1)}
-          leftIcon={<ArrowLeft className="w-5 h-5" />}
+          leftIcon={<ArrowLeft className="w-4 h-4" />}
         >
           Back
         </Button>
-        <div>
-          <h1 className="text-4xl font-bold text-carbon-100 mb-2">Create Cohort</h1>
-          <p className="text-carbon-400 text-lg">Define a new user segmentation rule</p>
-        </div>
       </div>
 
       {error && (
@@ -361,7 +370,12 @@ export default function CreateCohort() {
 
       {/* Basic Info */}
       <Card>
-        <h2 className="text-2xl font-bold text-carbon-100 mb-6">Basic Information</h2>
+        <div className="flex items-center gap-3 mb-7">
+          <div className="p-2.5 rounded-xl bg-gradient-to-br from-electric-500/20 to-electric-600/10 shadow-sm">
+            <Info className="w-5 h-5 text-electric-400" strokeWidth={2} />
+          </div>
+          <h2 className="text-2xl font-bold text-carbon-50 tracking-tight">Basic Information</h2>
+        </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Input
@@ -398,12 +412,17 @@ export default function CreateCohort() {
       </Card>
 
       {/* Window Configuration */}
-      <div className="glass-panel p-8 space-y-6">
-        <div>
-          <h2 className="text-2xl font-bold text-carbon-100">Time Window</h2>
-          <p className="text-sm text-carbon-500 mt-1">
-            Define the time period to analyze events (e.g., last 5 minutes, last 1 hour)
-          </p>
+      <Card>
+        <div className="flex items-center gap-3 mb-7">
+          <div className="p-2.5 rounded-xl bg-gradient-to-br from-mint-500/20 to-mint-600/10 shadow-sm">
+            <Clock className="w-5 h-5 text-mint-400" strokeWidth={2} />
+          </div>
+          <div className="flex-1">
+            <h2 className="text-2xl font-bold text-carbon-50 tracking-tight">Time Window</h2>
+            <p className="text-sm text-carbon-500 mt-1">
+              Define the time period to analyze events (e.g., last 5 minutes, last 1 hour)
+            </p>
+          </div>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -465,16 +484,21 @@ export default function CreateCohort() {
             />
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Event Groups */}
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-bold text-carbon-100">Event Groups</h2>
-            <p className="text-sm text-carbon-500 mt-1">
-              Define events and conditions that users must meet to join this cohort
-            </p>
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-gradient-to-br from-violet-500/20 to-violet-600/10 shadow-sm">
+              <Layers className="w-5 h-5 text-violet-400" strokeWidth={2} />
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold text-carbon-50 tracking-tight">Event Groups</h2>
+              <p className="text-sm text-carbon-500 mt-1">
+                Define events and conditions that users must meet to join this cohort
+              </p>
+            </div>
           </div>
           {groups.length > 1 && (
             <div className="flex items-center gap-2">

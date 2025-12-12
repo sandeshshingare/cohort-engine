@@ -65,6 +65,7 @@ Cohort Engine enables defining user segments based on complex behavioral pattern
 | `cohort-query-api` | Membership lookup API | 8083 |
 | `cohort-event-simulator` | Test event generation | 8090 |
 | `cohort-ui` | Web dashboard (React + TypeScript) | 3000 |
+| `cohort-monitoring` | Prometheus, Grafana, exporters, dashboards | 9090, 3001 |
 
 ## Prerequisites
 
@@ -239,6 +240,8 @@ Cohort rules define behavioral patterns using:
 
 ## Service Endpoints
 
+### Core Services
+
 | Service | URL | Purpose |
 |---------|-----|---------|
 | **UI Dashboard** | http://localhost:3000 | Main user interface |
@@ -246,6 +249,13 @@ Cohort rules define behavioral patterns using:
 | Job Orchestrator | http://localhost:8084 | Job management |
 | Query API | http://localhost:8083 | Membership lookup |
 | Event Simulator | http://localhost:8090 | Test data |
+
+### Monitoring & Operations
+
+| Service | URL | Purpose |
+|---------|-----|---------|
+| **Grafana** | http://localhost:3001 | Metrics dashboards (admin/admin) |
+| **Prometheus** | http://localhost:9090 | Metrics aggregation |
 | Flink Dashboard | http://localhost:8081 | Job monitoring |
 | Kafka UI | http://localhost:8089 | Topic browser |
 | Schema Registry | http://localhost:8085 | Schema management |
@@ -391,8 +401,59 @@ docker-compose down -v
 
 ## Monitoring
 
-### Kafka Topics
+### Grafana Dashboards
 
+Access http://localhost:3001 (login: `admin`/`admin`) for pre-configured dashboards:
+
+- **Cohort Engine Overview** - System health, throughput, latency
+- **Flink Metrics** - Stream processing performance and checkpoints
+- **Kafka Metrics** - Topic throughput, consumer lag, broker health
+- **Redis Metrics** - Cache hit rates, memory usage, operations/sec
+- **PostgreSQL Metrics** - Query performance, connections, transactions
+
+### Prometheus Metrics
+
+Access http://localhost:9090 for raw metrics and queries:
+
+**Key Application Metrics:**
+```promql
+# Events processed per second
+rate(flink_taskmanager_job_task_operator_numRecordsIn[1m])
+
+# Membership query latency
+histogram_quantile(0.95, rate(http_server_requests_seconds_bucket{uri="/api/v1/users/{userId}/cohorts"}[5m]))
+
+# Redis operations
+rate(redis_commands_processed_total[1m])
+
+# Cohort count
+cohort_admin_cohorts_total{status="RUNNING"}
+```
+
+### Metrics Endpoints
+
+All Spring Boot services expose Prometheus metrics:
+
+```bash
+# Cohort Admin
+curl http://localhost:8080/actuator/prometheus
+
+# Query API
+curl http://localhost:8083/actuator/prometheus
+
+# Membership Consumer
+curl http://localhost:8082/actuator/prometheus
+
+# Job Orchestrator
+curl http://localhost:8084/actuator/prometheus
+
+# Event Simulator
+curl http://localhost:8090/actuator/prometheus
+```
+
+### Infrastructure Monitoring
+
+**Kafka Topics:**
 | Topic | Purpose |
 |-------|---------|
 | `cohort-engine.bill-payment` | Payment events |
@@ -400,25 +461,48 @@ docker-compose down -v
 | `cohort-engine.membership-changes` | Membership updates |
 | `cohort-engine.job-status` | Job state changes |
 
-### Redis Keys
+View in Kafka UI: http://localhost:8089
 
+**Redis Keys:**
 ```bash
+# View all user cohort keys
 docker exec cohort-redis redis-cli KEYS "user:*:cohorts"
+
+# View specific user's cohorts with expiry
 docker exec cohort-redis redis-cli ZRANGE "user:user_00001:cohorts" 0 -1 WITHSCORES
+
+# Check Redis memory usage
+docker exec cohort-redis redis-cli INFO memory
 ```
 
-### Flink Metrics
-
+**Flink Jobs:**
 Access http://localhost:8081 for:
-- Running jobs
+- Running job list
+- Task metrics
 - Checkpoint statistics
-- Throughput metrics
+- Backpressure monitoring
+- Exception history
+
+### Exporters
+
+The platform includes Prometheus exporters for all infrastructure:
+
+| Exporter | Port | Metrics |
+|----------|------|---------|
+| Redis Exporter | 9121 | Cache performance |
+| PostgreSQL Exporter | 9187 | Database metrics |
+| Kafka Exporter | 9308 | Broker and topic metrics |
+| Flink JobManager | 9249 | Job metrics |
+| Flink TaskManager | 9250 | Task metrics |
 
 ## Documentation
 
 - [Quick Start Guide](./QUICK_START.md) - Getting started with Cohort Engine
 - [High-Level Design](platform-docs/hld.md) - System architecture
 - [Low-Level Design](platform-docs/lld.md) - Component details
+- [Monitoring & Observability](platform-docs/monitoring.md) - Prometheus, Grafana, metrics, and alerting
+- [Monitoring Demo Guide](platform-docs/monitoring-demo.md) - Demo walkthrough for monitoring
+- [Metrics Reference](platform-docs/metrics-reference.md) - Complete metrics catalog
 
 ## Tech Stack
 

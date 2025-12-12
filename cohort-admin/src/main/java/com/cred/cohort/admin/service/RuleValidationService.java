@@ -1,5 +1,6 @@
 package com.cred.cohort.admin.service;
 
+import com.cred.cohort.admin.metrics.AdminMetrics;
 import com.cred.cohort.common.dto.ErrorResponse;
 import com.cred.cohort.common.exception.ValidationException;
 import com.cred.cohort.common.model.*;
@@ -16,6 +17,7 @@ import java.util.List;
 public class RuleValidationService {
 
     private final SchemaRegistryClient schemaRegistryClient;
+    private final AdminMetrics metrics;
 
     public void validate(Rule rule) {
         List<ErrorResponse.FieldError> errors = new ArrayList<>();
@@ -24,6 +26,8 @@ public class RuleValidationService {
         validateGroups(rule.getGroups(), errors);
 
         if (!errors.isEmpty()) {
+            // Record validation errors with error codes
+            errors.forEach(error -> metrics.recordValidationError(error.getCode()));
             throw new ValidationException(errors);
         }
     }

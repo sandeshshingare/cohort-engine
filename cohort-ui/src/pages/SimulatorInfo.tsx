@@ -232,11 +232,18 @@ export default function SimulatorInfo() {
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-8 animate-fade-in">
       {/* Header */}
-      <div className="mb-2">
-        <h1 className="text-4xl font-bold text-carbon-100 mb-2">Event Simulator</h1>
-        <p className="text-carbon-400 text-lg">Monitor event generation and configure rules</p>
+      <div className="flex-1">
+        <div className="flex items-center gap-3 mb-3">
+          <div className="p-3 rounded-xl bg-gradient-to-br from-electric-500/20 to-mint-500/20 shadow-lg shadow-electric-500/10">
+            <Activity className="w-7 h-7 text-electric-400" strokeWidth={2} />
+          </div>
+          <h1 className="text-4xl font-bold text-carbon-50 tracking-tight">Event Simulator</h1>
+        </div>
+        <p className="text-carbon-400 text-base leading-relaxed max-w-2xl">
+          Control the event generator, monitor real-time metrics, and view event schemas for cohort rule configuration
+        </p>
       </div>
 
       {/* Error State */}

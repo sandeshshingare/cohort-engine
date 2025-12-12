@@ -331,9 +331,23 @@ public class FlinkSqlGenerator {
 
     /**
      * Escape column name with backticks to avoid reserved keyword conflicts.
+     * Also validates column name to prevent injection.
      */
     private String escapeColumnName(String name) {
-        return "`" + name + "`";
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Column name cannot be null or blank");
+        }
+        
+        // Validate column name - allow alphanumeric, underscore, dot (for nested fields)
+        // This prevents injection of SQL keywords or operators
+        if (!name.matches("^[a-zA-Z0-9_\\.]+$")) {
+            throw new IllegalArgumentException(
+                "Invalid column name: " + name + ". Only alphanumeric, underscore, and dot allowed.");
+        }
+        
+        // Escape backticks in name (rare but possible in some schemas)
+        String escaped = name.replace("`", "``");
+        return "`" + escaped + "`";
     }
 
     private String generateHavingClause(List<Condition> conditions, MatchType match) {
@@ -355,11 +369,35 @@ public class FlinkSqlGenerator {
         return aggregate + " " + op + " " + condition.getValue();
     }
 
+    /**
+     * Format and escape value for SQL.
+     * Prevents SQL injection by escaping single quotes in string values.
+     */
     private String formatValue(Object value) {
-        if (value instanceof String) {
-            return "'" + value + "'";
+        if (value == null) {
+            return "NULL";
         }
-        return String.valueOf(value);
+        
+        if (value instanceof String) {
+            // Escape single quotes by doubling them (SQL standard)
+            String escaped = ((String) value).replace("'", "''");
+            // Also escape backslashes to prevent escape sequence attacks
+            escaped = escaped.replace("\\", "\\\\");
+            return "'" + escaped + "'";
+        }
+        
+        if (value instanceof Number) {
+            return String.valueOf(value);
+        }
+        
+        if (value instanceof Boolean) {
+            return ((Boolean) value) ? "TRUE" : "FALSE";
+        }
+        
+        // For other types, convert to string and escape
+        String strValue = String.valueOf(value);
+        String escaped = strValue.replace("'", "''").replace("\\", "\\\\");
+        return "'" + escaped + "'";
     }
 
     private String toTableName(String eventType) {

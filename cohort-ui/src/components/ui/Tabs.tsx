@@ -44,7 +44,7 @@ interface TabsListProps {
 
 export function TabsList({ children, className }: TabsListProps) {
   return (
-    <div className={clsx('inline-flex gap-1 p-1 bg-carbon-800/60 rounded-lg border border-carbon-700/50', className)}>
+    <div className={clsx('inline-flex gap-1.5 p-1.5 bg-carbon-850/60 rounded-xl border border-carbon-800/50 shadow-sm', className)}>
       {children}
     </div>
   );
@@ -67,10 +67,10 @@ export function TabsTrigger({ value, children, className }: TabsTriggerProps) {
     <button
       onClick={() => onValueChange(value)}
       className={clsx(
-        'px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200',
+        'px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 active:scale-[0.98]',
         isActive
-          ? 'bg-electric-500/20 text-electric-400 border border-electric-500/30 shadow-sm'
-          : 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-800/40',
+          ? 'bg-electric-500/20 text-electric-300 border border-electric-500/30 shadow-lg shadow-electric-500/10'
+          : 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-800/40 border border-transparent',
         className
       )}
     >
@@ -94,7 +94,7 @@ export function TabsContent({ value, children, className }: TabsContentProps) {
   if (currentValue !== value) return null;
   
   return (
-    <div className={clsx('mt-6 animate-fade-in', className)}>
+    <div className={clsx('mt-8 animate-fade-in', className)}>
       {children}
     </div>
   );

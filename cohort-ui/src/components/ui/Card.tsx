@@ -11,17 +11,17 @@ interface CardProps {
 export default function Card({ children, className, hover = false, padding = 'md' }: CardProps) {
   const paddingClasses = {
     none: '',
-    sm: 'p-4',
-    md: 'p-6',
-    lg: 'p-8',
+    sm: 'p-5',
+    md: 'p-7',
+    lg: 'p-9',
   };
   
   return (
     <div
       className={clsx(
-        'glass-panel rounded-xl border border-carbon-700/40',
+        'glass-panel rounded-2xl border border-carbon-800/50 shadow-lg',
         paddingClasses[padding],
-        hover && 'transition-all duration-300 hover:border-carbon-600/60 hover:shadow-xl hover:-translate-y-0.5',
+        hover && 'transition-all duration-300 hover:border-carbon-700/70 hover:shadow-2xl hover:-translate-y-1 cursor-pointer',
         className
       )}
     >

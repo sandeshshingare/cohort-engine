@@ -21,22 +21,22 @@ export default function Button({
   children,
   ...props
 }: ButtonProps) {
-  const baseStyles = 'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-carbon-950 disabled:opacity-50 disabled:cursor-not-allowed';
+  const baseStyles = 'inline-flex items-center justify-center font-semibold rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-carbon-950 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]';
   
   const variants = {
-    primary: 'bg-gradient-to-r from-electric-500 to-mint-500 text-white hover:opacity-90 active:scale-[0.98] shadow-lg shadow-electric-500/25 focus:ring-electric-500/50',
-    secondary: 'bg-carbon-800/80 text-carbon-200 border border-carbon-700/50 hover:bg-carbon-700/80 hover:border-carbon-600/50 focus:ring-carbon-600/50',
-    danger: 'bg-coral-500/20 text-coral-400 border border-coral-500/40 hover:bg-coral-500/30 focus:ring-coral-500/50',
-    success: 'bg-mint-500/20 text-mint-400 border border-mint-500/40 hover:bg-mint-500/30 focus:ring-mint-500/50',
-    warning: 'bg-amber-500/20 text-amber-400 border border-amber-500/40 hover:bg-amber-500/30 focus:ring-amber-500/50',
-    ghost: 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-800/60 focus:ring-carbon-600/50',
-    outline: 'bg-transparent text-carbon-300 border border-carbon-700 hover:bg-carbon-800/60 hover:border-carbon-600 focus:ring-carbon-600/50',
+    primary: 'bg-gradient-to-r from-electric-500 via-electric-600 to-mint-500 text-white hover:from-electric-600 hover:via-electric-600 hover:to-mint-600 shadow-lg shadow-electric-500/30 hover:shadow-electric-500/40 focus:ring-electric-500/50',
+    secondary: 'bg-carbon-850/80 text-carbon-200 border border-carbon-800/60 hover:bg-carbon-800/80 hover:border-carbon-700/60 focus:ring-carbon-600/50 shadow-sm',
+    danger: 'bg-coral-500/20 text-coral-300 border border-coral-500/40 hover:bg-coral-500/30 hover:border-coral-500/50 focus:ring-coral-500/50 shadow-sm shadow-coral-500/10',
+    success: 'bg-mint-500/20 text-mint-300 border border-mint-500/40 hover:bg-mint-500/30 hover:border-mint-500/50 focus:ring-mint-500/50 shadow-sm shadow-mint-500/10',
+    warning: 'bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 hover:border-amber-500/50 focus:ring-amber-500/50 shadow-sm shadow-amber-500/10',
+    ghost: 'text-carbon-400 hover:text-carbon-200 hover:bg-carbon-850/60 focus:ring-carbon-600/50',
+    outline: 'bg-transparent text-carbon-300 border border-carbon-800/60 hover:bg-carbon-850/60 hover:border-carbon-700/60 focus:ring-carbon-600/50',
   };
   
   const sizes = {
-    sm: 'px-3 py-1.5 text-sm gap-1.5',
+    sm: 'px-3 py-2 text-sm gap-1.5',
     md: 'px-4 py-2.5 text-sm gap-2',
-    lg: 'px-6 py-3 text-base gap-2',
+    lg: 'px-6 py-3.5 text-base gap-2.5',
   };
   
   return (

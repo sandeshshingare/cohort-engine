@@ -1,6 +1,7 @@
 package com.cred.cohort.query.service;
 
 import com.cred.cohort.common.dto.MembershipResponse;
+import com.cred.cohort.query.metrics.QueryMetrics;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -21,6 +22,7 @@ import java.util.stream.Collectors;
 public class MembershipQueryService {
 
     private final RedisTemplate<String, String> redisTemplate;
+    private final QueryMetrics metrics;
 
     private static final String KEY_PREFIX = "user:";
     private static final String KEY_SUFFIX = ":cohorts";
@@ -30,39 +32,52 @@ public class MembershipQueryService {
      * Single Redis call using ZRANGEBYSCORE.
      */
     public MembershipResponse getUserCohorts(String userId) {
-        if (userId == null || userId.isBlank()) {
-            throw new IllegalArgumentException("User ID cannot be null or blank");
-        }
+        long startTime = System.currentTimeMillis();
         
-        String key = buildKey(userId);
-        long now = System.currentTimeMillis();
-
-        Set<ZSetOperations.TypedTuple<String>> results = redisTemplate.opsForZSet()
-            .rangeByScoreWithScores(key, now, Double.POSITIVE_INFINITY);
-
-        List<MembershipResponse.CohortMembership> cohorts = new ArrayList<>();
-        
-        if (results != null) {
-            for (ZSetOperations.TypedTuple<String> tuple : results) {
-                if (tuple == null || tuple.getValue() == null) {
-                    continue;
-                }
-                
-                String cohortId = tuple.getValue();
-                Double score = tuple.getScore();
-                Long expiresAt = score != null && score < Long.MAX_VALUE ? score.longValue() : null;
-                
-                cohorts.add(MembershipResponse.CohortMembership.builder()
-                    .cohortId(cohortId)
-                    .expiresAt(expiresAt)
-                    .build());
+        try {
+            if (userId == null || userId.isBlank()) {
+                metrics.recordQueryError("invalid_user_id");
+                throw new IllegalArgumentException("User ID cannot be null or blank");
             }
-        }
+            
+            String key = buildKey(userId);
+            long now = System.currentTimeMillis();
 
-        return MembershipResponse.builder()
-            .userId(userId)
-            .cohorts(cohorts)
-            .build();
+            long redisStart = System.currentTimeMillis();
+            Set<ZSetOperations.TypedTuple<String>> results = redisTemplate.opsForZSet()
+                .rangeByScoreWithScores(key, now, Double.POSITIVE_INFINITY);
+            metrics.recordRedisCommand("ZRANGEBYSCORE", System.currentTimeMillis() - redisStart);
+
+            List<MembershipResponse.CohortMembership> cohorts = new ArrayList<>();
+            
+            if (results != null) {
+                for (ZSetOperations.TypedTuple<String> tuple : results) {
+                    if (tuple == null || tuple.getValue() == null) {
+                        continue;
+                    }
+                    
+                    String cohortId = tuple.getValue();
+                    Double score = tuple.getScore();
+                    Long expiresAt = score != null && score < Long.MAX_VALUE ? score.longValue() : null;
+                    
+                    cohorts.add(MembershipResponse.CohortMembership.builder()
+                        .cohortId(cohortId)
+                        .expiresAt(expiresAt)
+                        .build());
+                }
+            }
+
+            long duration = System.currentTimeMillis() - startTime;
+            metrics.recordUserLookup(cohorts.size(), duration);
+
+            return MembershipResponse.builder()
+                .userId(userId)
+                .cohorts(cohorts)
+                .build();
+        } catch (Exception e) {
+            metrics.recordQueryError(e.getClass().getSimpleName());
+            throw e;
+        }
     }
 
     /**
@@ -77,7 +92,9 @@ public class MembershipQueryService {
         }
         
         String key = buildKey(userId);
+        long redisStart = System.currentTimeMillis();
         Double score = redisTemplate.opsForZSet().score(key, cohortId);
+        metrics.recordRedisCommand("ZSCORE", System.currentTimeMillis() - redisStart);
         
         if (score == null) {
             return false;
@@ -91,24 +108,37 @@ public class MembershipQueryService {
      * Handles duplicate user IDs by keeping the first occurrence.
      */
     public Map<String, MembershipResponse> batchGetMemberships(List<String> userIds) {
-        if (userIds == null || userIds.isEmpty()) {
-            return Collections.emptyMap();
-        }
+        long startTime = System.currentTimeMillis();
         
-        if (userIds.size() > 100) {
-            throw new IllegalArgumentException("Batch size cannot exceed 100 users");
+        try {
+            if (userIds == null || userIds.isEmpty()) {
+                return Collections.emptyMap();
+            }
+            
+            if (userIds.size() > 100) {
+                metrics.recordQueryError("batch_size_exceeded");
+                throw new IllegalArgumentException("Batch size cannot exceed 100 users");
+            }
+            
+            // Use LinkedHashMap to preserve order and handle duplicates by keeping first occurrence
+            Map<String, MembershipResponse> result = userIds.stream()
+                .filter(userId -> userId != null && !userId.isBlank())
+                .distinct()
+                .collect(Collectors.toMap(
+                    userId -> userId,
+                    this::getUserCohorts,
+                    (existing, replacement) -> existing, // Keep first occurrence on duplicate
+                    java.util.LinkedHashMap::new
+                ));
+            
+            long duration = System.currentTimeMillis() - startTime;
+            metrics.recordBatchQuery(result.size(), duration);
+            
+            return result;
+        } catch (Exception e) {
+            metrics.recordQueryError(e.getClass().getSimpleName());
+            throw e;
         }
-        
-        // Use LinkedHashMap to preserve order and handle duplicates by keeping first occurrence
-        return userIds.stream()
-            .filter(userId -> userId != null && !userId.isBlank())
-            .distinct()
-            .collect(Collectors.toMap(
-                userId -> userId,
-                this::getUserCohorts,
-                (existing, replacement) -> existing, // Keep first occurrence on duplicate
-                java.util.LinkedHashMap::new
-            ));
     }
 
     /**
@@ -144,7 +174,9 @@ public class MembershipQueryService {
             
             processed.add(userId);
             String key = buildKey(userId);
+            long redisStart = System.currentTimeMillis();
             Double score = redisTemplate.opsForZSet().score(key, cohortId);
+            metrics.recordRedisCommand("ZSCORE", System.currentTimeMillis() - redisStart);
             results.put(userId, score != null && score > now);
         }
 
@@ -165,7 +197,9 @@ public class MembershipQueryService {
         long now = System.currentTimeMillis();
         
         // Scan all Redis keys matching user:*:cohorts pattern
+        long redisStart = System.currentTimeMillis();
         Set<String> keys = redisTemplate.keys(KEY_PREFIX + "*" + KEY_SUFFIX);
+        metrics.recordRedisCommand("KEYS", System.currentTimeMillis() - redisStart);
         
         if (keys != null) {
             for (String key : keys) {
@@ -176,7 +210,9 @@ public class MembershipQueryService {
                 }
                 
                 // Check if this user has the cohortId in their set with valid expiry
+                long scoreStart = System.currentTimeMillis();
                 Double score = redisTemplate.opsForZSet().score(key, cohortId);
+                metrics.recordRedisCommand("ZSCORE", System.currentTimeMillis() - scoreStart);
                 if (score != null && score > now) {
                     Long expiresAt = score < Long.MAX_VALUE ? score.longValue() : null;
                     members.add(CohortMemberResponse.builder()

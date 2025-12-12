@@ -10,36 +10,44 @@ spring:
     consumer:
       group-id: cohort-job-orchestrator
       auto-offset-reset: earliest
-
-  servlet:
-    multipart:
-      max-file-size: 500MB
-      max-request-size: 500MB
+    producer:
+      acks: all
+      retries: 3
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
 cohort:
-  kafka:
-    topics:
-      job-commands: cohort-engine.job-commands
-      job-status: cohort-engine.job-status
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:29092}
-
   flink:
     jobmanager-url: ${FLINK_JOBMANAGER_URL:http://flink-jobmanager:8081}
     jar-id: ${FLINK_JAR_ID:}
     entry-class: com.cred.cohort.flink.CohortFlinkJob
     savepoint-dir: ${FLINK_SAVEPOINT_DIR:file:///tmp/flink-savepoints}
-
-  job-status:
-    # Poll Flink cluster for job status changes
-    poll-enabled: ${JOB_STATUS_POLL_ENABLED:true}
-    # Polling interval in milliseconds (default: 30 seconds)
-    poll-interval-ms: ${JOB_STATUS_POLL_INTERVAL_MS:30000}
-
+    jar-path: /opt/flink/usrlib/cohort-flink-job.jar
+    default-parallelism: ${FLINK_DEFAULT_PARALLELISM:2}
+  
   admin-service:
     url: ${ADMIN_SERVICE_URL:http://cohort-admin:8080}
-
+  
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:29092}
+    topics:
+      job-commands: cohort-engine.job-commands
+      job-status: cohort-engine.job-status
+  
   schema-registry:
     url: ${SCHEMA_REGISTRY_URL:http://schema-registry:8085}
+  
+  job-status:
+    poll-interval-ms: 30000
+    poll-enabled: true
+  
+  # Async thread pool configuration
+  async:
+    core-pool-size: 5       # Always-alive threads
+    max-pool-size: 20       # Maximum threads under load
+    queue-capacity: 100     # Task queue size
+    keep-alive-seconds: 60  # Idle thread timeout
+    await-termination-seconds: 30  # Graceful shutdown timeout
 
 management:
   endpoints:
@@ -49,8 +57,18 @@ management:
   endpoint:
     health:
       show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
 
 logging:
   level:
-    com.cred.cohort: DEBUG
-    org.springframework.web: INFO
+    root: INFO
+    com.cred.cohort: INFO
+    com.cred.cohort.orchestrator.service: DEBUG  # Enable debug for service layer
+    org.springframework.kafka: WARN
+    org.springframework.scheduling: INFO
+    org.apache.http: WARN

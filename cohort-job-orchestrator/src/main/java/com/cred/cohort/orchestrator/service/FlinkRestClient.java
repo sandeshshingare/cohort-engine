@@ -39,6 +39,9 @@ public class FlinkRestClient {
 
     @Value("${cohort.flink.jar-path:/opt/flink/usrlib/cohort-flink-job.jar}")
     private String defaultJarPath;
+    
+    @Value("${cohort.flink.default-parallelism:2}")
+    private int defaultParallelism;
 
     public FlinkRestClient() {
         // Connection pool configuration
@@ -157,7 +160,7 @@ public class FlinkRestClient {
 
         ObjectNode requestBody = objectMapper.createObjectNode();
         requestBody.put("entryClass", entryClass);
-        requestBody.put("parallelism", 2);
+        requestBody.put("parallelism", defaultParallelism);
 
         // Set savepoint restore path if provided
         if (savepointPath != null && !savepointPath.isEmpty()) {

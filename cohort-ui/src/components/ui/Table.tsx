@@ -23,7 +23,7 @@ interface TableHeaderProps {
 
 export function TableHeader({ children, className }: TableHeaderProps) {
   return (
-    <thead className={clsx('bg-carbon-800/60 border-b border-carbon-700/50', className)}>
+    <thead className={clsx('bg-carbon-850/80 backdrop-blur-sm border-b border-carbon-850/80', className)}>
       {children}
     </thead>
   );
@@ -39,8 +39,9 @@ export function TableRow({ children, className, onClick }: TableRowProps) {
   return (
     <tr
       className={clsx(
-        'border-b border-carbon-800/60 transition-colors',
-        onClick && 'cursor-pointer hover:bg-carbon-800/40',
+        'border-b border-carbon-850/60 transition-all duration-200',
+        onClick && 'cursor-pointer hover:bg-carbon-850/50',
+        !onClick && 'hover:bg-carbon-850/30',
         className
       )}
       onClick={onClick}
@@ -62,8 +63,8 @@ export function TableHead({ children, className, sortable, sortDirection, onSort
   return (
     <th
       className={clsx(
-        'px-6 py-4 text-left text-xs font-semibold text-carbon-300 uppercase tracking-wider',
-        sortable && 'cursor-pointer select-none hover:text-carbon-200',
+        'px-7 py-5 text-left text-xs font-bold text-carbon-400 uppercase tracking-wider',
+        sortable && 'cursor-pointer select-none hover:text-carbon-200 transition-colors',
         className
       )}
       onClick={sortable ? onSort : undefined}
@@ -71,7 +72,10 @@ export function TableHead({ children, className, sortable, sortDirection, onSort
       <div className="flex items-center gap-2">
         <span>{children}</span>
         {sortable && (
-          <span className="text-carbon-500">
+          <span className={clsx(
+            'text-sm transition-colors',
+            sortDirection ? 'text-electric-400' : 'text-carbon-600'
+          )}>
             {sortDirection === 'asc' ? '↑' : sortDirection === 'desc' ? '↓' : '↕'}
           </span>
         )}
@@ -87,7 +91,7 @@ interface TableCellProps {
 
 export function TableCell({ children, className }: TableCellProps) {
   return (
-    <td className={clsx('px-6 py-4 text-sm text-carbon-200', className)}>
+    <td className={clsx('px-7 py-5 text-sm text-carbon-200', className)}>
       {children}
     </td>
   );
@@ -100,7 +104,7 @@ interface TableBodyProps {
 
 export function TableBody({ children, className }: TableBodyProps) {
   return (
-    <tbody className={clsx('divide-y divide-carbon-800/60', className)}>
+    <tbody className={clsx('divide-y divide-carbon-850/60 bg-carbon-925/40', className)}>
       {children}
     </tbody>
   );

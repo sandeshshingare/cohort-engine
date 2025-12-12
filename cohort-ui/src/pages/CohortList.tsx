@@ -13,7 +13,8 @@ import {
   ChevronUp,
   ChevronDown,
   X,
-  AlertCircle
+  AlertCircle,
+  PlusCircle
 } from 'lucide-react';
 import { cohortApi } from '../api/client';
 import type { Cohort, CohortStatus } from '../types/cohort';
@@ -144,8 +145,11 @@ export default function CohortList() {
     setCurrentPage(1);
   }, [statusFilter, searchQuery]);
 
+  const [pendingOperations, setPendingOperations] = useState<Record<string, 'pause' | 'resume'>>({});
+
   const handlePause = async (id: string) => {
     setActionLoading(id);
+    setPendingOperations(prev => ({ ...prev, [id]: 'pause' }));
     try {
       await cohortApi.pause(id);
       // Immediately update local state to show DEPLOYING status
@@ -159,11 +163,17 @@ export default function CohortList() {
       console.error('Failed to pause cohort:', error);
       toast.error('Failed to initiate pause operation');
       setActionLoading(null);
+      setPendingOperations(prev => {
+        const newOps = { ...prev };
+        delete newOps[id];
+        return newOps;
+      });
     }
   };
 
   const handleResume = async (id: string) => {
     setActionLoading(id);
+    setPendingOperations(prev => ({ ...prev, [id]: 'resume' }));
     try {
       await cohortApi.resume(id);
       // Immediately update local state to show DEPLOYING status
@@ -177,6 +187,11 @@ export default function CohortList() {
       console.error('Failed to resume cohort:', error);
       toast.error('Failed to initiate resume operation');
       setActionLoading(null);
+      setPendingOperations(prev => {
+        const newOps = { ...prev };
+        delete newOps[id];
+        return newOps;
+      });
     }
   };
 
@@ -195,16 +210,31 @@ export default function CohortList() {
         if (updatedCohort.status !== 'DEPLOYING') {
           clearInterval(pollInterval);
           setActionLoading(null);
-          if (updatedCohort.status === 'PAUSED') {
+          
+          // Show success message based on pending operation and final status
+          const operation = pendingOperations[id];
+          if (updatedCohort.status === 'PAUSED' && operation === 'pause') {
             toast.success('Cohort paused successfully');
-          } else if (updatedCohort.status === 'RUNNING') {
+          } else if (updatedCohort.status === 'RUNNING' && operation === 'resume') {
             toast.success('Cohort resumed successfully');
           } else if (updatedCohort.status === 'FAILED') {
             toast.error(updatedCohort.errorMessage || 'Operation failed');
           }
+          
+          // Clear pending operation
+          setPendingOperations(prev => {
+            const newOps = { ...prev };
+            delete newOps[id];
+            return newOps;
+          });
         } else if (attempts >= maxAttempts) {
           clearInterval(pollInterval);
           setActionLoading(null);
+          setPendingOperations(prev => {
+            const newOps = { ...prev };
+            delete newOps[id];
+            return newOps;
+          });
           toast.warning('Status update timeout - please refresh manually');
         }
       } catch (error) {
@@ -212,6 +242,11 @@ export default function CohortList() {
         if (attempts >= maxAttempts) {
           clearInterval(pollInterval);
           setActionLoading(null);
+          setPendingOperations(prev => {
+            const newOps = { ...prev };
+            delete newOps[id];
+            return newOps;
+          });
         }
       }
     }, 2000); // Poll every 2 seconds
@@ -254,33 +289,40 @@ export default function CohortList() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-4xl font-bold text-carbon-100 mb-2">Cohorts</h1>
-          <p className="text-carbon-400 text-lg">Manage your user segmentation cohorts</p>
+      <div className="flex items-start justify-between gap-6">
+        <div className="flex-1">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-3 rounded-xl bg-gradient-to-br from-electric-500/20 to-mint-500/20 shadow-lg shadow-electric-500/10">
+              <Users className="w-7 h-7 text-electric-400" strokeWidth={2} />
+            </div>
+            <h1 className="text-4xl font-bold text-carbon-50 tracking-tight">Cohorts</h1>
+          </div>
+          <p className="text-carbon-400 text-base leading-relaxed max-w-2xl">
+            Manage your user segmentation cohorts. Create, monitor, and control behavioral segments across your user base.
+          </p>
         </div>
         <Link to="/cohorts/new">
-          <Button variant="primary" leftIcon={<Users className="w-4 h-4" />}>
+          <Button variant="primary" size="md" leftIcon={<PlusCircle className="w-5 h-5" />}>
           Create Cohort
           </Button>
         </Link>
       </div>
 
       {/* Filters */}
-      <Card>
+      <Card padding="sm">
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex-1 min-w-[200px] max-w-md">
+          <div className="flex-1 min-w-[240px] max-w-lg">
             <Input
               leftIcon={<Search className="w-4 h-4" />}
-            placeholder="Search cohorts..."
+            placeholder="Search by name or description..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
               rightIcon={searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="text-carbon-500 hover:text-carbon-300"
+                  className="text-carbon-500 hover:text-carbon-300 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -288,12 +330,15 @@ export default function CohortList() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-carbon-500 shrink-0" />
+        <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 px-3 py-2 bg-carbon-850/60 border border-carbon-800/50 rounded-xl">
+              <Filter className="w-4 h-4 text-carbon-500 shrink-0" />
+              <span className="text-xs font-semibold text-carbon-500 uppercase tracking-wider">Filter:</span>
+            </div>
             <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as CohortStatus | 'ALL')}
-              className="w-48"
+              className="w-56"
               >
               {statusOptions.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -302,8 +347,9 @@ export default function CohortList() {
           </div>
 
           <Button
-            variant="ghost"
+            variant="secondary"
             onClick={() => fetchCohorts(true)}
+            disabled={loading}
             leftIcon={<RefreshCw className={clsx('w-4 h-4', loading && 'animate-spin')} />}
           >
             Refresh
@@ -312,7 +358,7 @@ export default function CohortList() {
       </Card>
 
       {/* Table */}
-      <Card padding="none">
+      <Card padding="none" className="overflow-hidden">
         {loading ? (
           <div className="p-12">
             <div className="space-y-4">

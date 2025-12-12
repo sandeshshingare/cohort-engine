@@ -10,11 +10,6 @@ CREATE TABLE cohorts (
     created_by      VARCHAR(255) NOT NULL
 );
 
--- Indexes for common queries
-CREATE INDEX idx_cohorts_status ON cohorts(status);
-CREATE INDEX idx_cohorts_name ON cohorts(name);
-CREATE INDEX idx_cohorts_created_at ON cohorts(created_at DESC);
-
 -- Job deployments table
 CREATE TABLE job_deployments (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -26,14 +21,59 @@ CREATE TABLE job_deployments (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Indexes for job deployments
+-- ========================================
+-- Indexes for Cohorts Table
+-- ========================================
+
+-- Basic query indexes
+CREATE INDEX idx_cohorts_status ON cohorts(status);
+CREATE INDEX idx_cohorts_name ON cohorts(name);
+CREATE INDEX idx_cohorts_created_at ON cohorts(created_at DESC);
+CREATE INDEX idx_cohorts_created_by ON cohorts(created_by);
+
+-- Composite index for cleanup job (finds stuck cohorts in DEPLOYING state)
+CREATE INDEX idx_cohorts_status_created_at 
+    ON cohorts(status, created_at) 
+    WHERE status = 'DEPLOYING';
+
+-- Partial index for active cohorts (excludes DELETED status)
+CREATE INDEX idx_cohorts_active_status 
+    ON cohorts(status) 
+    WHERE status != 'DELETED';
+
+-- Covering index for list queries (allows index-only scans)
+CREATE INDEX idx_cohorts_list_covering 
+    ON cohorts(status, created_at DESC) 
+    INCLUDE (name, created_by)
+    WHERE status != 'DELETED';
+
+-- ========================================
+-- Indexes for Job Deployments Table
+-- ========================================
+
+-- Basic query indexes
 CREATE INDEX idx_job_deployments_cohort_id ON job_deployments(cohort_id);
 CREATE INDEX idx_job_deployments_status ON job_deployments(status);
-CREATE INDEX idx_job_deployments_created_at ON job_deployments(cohort_id, created_at DESC);
 
+-- Composite index for finding latest deployment per cohort
+CREATE INDEX idx_job_deployments_cohort_created 
+    ON job_deployments(cohort_id, created_at DESC);
+
+-- ========================================
 -- Comments
+-- ========================================
+
 COMMENT ON TABLE cohorts IS 'Cohort definitions with behavioral rules';
 COMMENT ON TABLE job_deployments IS 'Flink job deployment history and state';
 COMMENT ON COLUMN cohorts.rule IS 'JSON rule definition (Window, EventGroups, Conditions)';
 COMMENT ON COLUMN cohorts.ttl_seconds IS 'Membership TTL in seconds; NULL means permanent';
+
+COMMENT ON INDEX idx_cohorts_status_created_at IS 
+    'Optimizes cleanup job queries for stuck cohorts in DEPLOYING state';
+COMMENT ON INDEX idx_job_deployments_cohort_created IS 
+    'Optimizes findTopByCohortIdOrderByCreatedAtDesc query for latest deployment lookup';
+COMMENT ON INDEX idx_cohorts_active_status IS 
+    'Partial index for active cohorts, excludes DELETED status to save space';
+COMMENT ON INDEX idx_cohorts_list_covering IS 
+    'Covering index for list queries, allows index-only scans';
 
