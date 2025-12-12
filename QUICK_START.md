@@ -75,12 +75,26 @@ curl http://localhost:8090/actuator/health
 ### Stop All Services
 
 ```bash
-docker-compose stop
+# Stop services (preserves data)
+./scripts/stop.sh
+
+# OR stop and remove containers (preserves volumes)
+./scripts/stop.sh down
+
+# OR stop, remove containers and volumes (deletes all data)
+./scripts/stop.sh clean
 ```
 
-### Stop and Remove Everything
+### Alternative: Using Docker Compose Directly
 
 ```bash
+# Stop services
+docker-compose stop
+
+# Stop and remove containers
+docker-compose down
+
+# Stop, remove containers and volumes
 docker-compose down -v
 ```
 

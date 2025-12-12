@@ -315,6 +315,7 @@ cohort-engine/
 │   └── ...
 ├── scripts/                # Utility scripts
 │   ├── start.sh            # Main startup script (fresh/resume modes)
+│   ├── stop.sh             # Stop services script (stop/down/clean modes)
 │   ├── register-schemas.sh  # Schema registration utility
 │   └── create-cohorts.sh    # Sample cohort creation utility
 ├── platform-docs/          # Architecture documentation
@@ -365,9 +366,26 @@ npm run dev
 ./mvnw test
 ```
 
+### Stop Services
+
+```bash
+# Stop services (preserves data)
+./scripts/stop.sh
+
+# Stop and remove containers (preserves volumes)
+./scripts/stop.sh down
+
+# Stop, remove containers and volumes (deletes all data)
+./scripts/stop.sh clean
+```
+
 ### Cleanup
 
 ```bash
+# Using stop script
+./scripts/stop.sh clean
+
+# OR using docker-compose directly
 docker-compose down -v
 ```
 
